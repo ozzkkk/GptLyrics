@@ -41,7 +41,12 @@ public class MainActivity extends Activity {
 
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                sendBroadcast(new Intent("com.ozzkkk.gptlyrics.REQUEST_TRACK"));
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new AndroidBridge(), "GptLyricsAndroid");
         webView.loadUrl("https://ozzkkk.github.io/GptLyrics/");

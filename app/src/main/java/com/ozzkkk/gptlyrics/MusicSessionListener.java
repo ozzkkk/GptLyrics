@@ -1,6 +1,10 @@
 package com.ozzkkk.gptlyrics;
 
 import android.content.ComponentName;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.os.Build;
 import android.content.Intent;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
@@ -15,6 +19,18 @@ public class MusicSessionListener extends NotificationListenerService {
     private MediaSessionManager sessionManager;
     private MediaController activeController;
     private MediaController.Callback controllerCallback;
+    private boolean requestReceiverRegistered = false;
+    private final BroadcastReceiver requestReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { refreshActiveSessions(); }
+    };
+
+    @Override public void onCreate() {
+        super.onCreate();
+        IntentFilter filter = new IntentFilter("com.ozzkkk.gptlyrics.REQUEST_TRACK");
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(requestReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(requestReceiver, filter);
+        requestReceiverRegistered = true;
+    }
 
     @Override public void onListenerConnected() {
         super.onListenerConnected();
@@ -104,6 +120,7 @@ public class MusicSessionListener extends NotificationListenerService {
 
     @Override public void onDestroy() {
         releaseController();
+        if (requestReceiverRegistered) unregisterReceiver(requestReceiver);
         super.onDestroy();
     }
 }

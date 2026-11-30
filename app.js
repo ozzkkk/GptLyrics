@@ -37,7 +37,7 @@ async function searchSongs(term,autoTrack=null){
     if(autoTrack){
       const wanted=(autoTrack.title||'').trim().toLocaleLowerCase();
       const exact=uniqueData.find(song=>(song.trackName||'').trim().toLocaleLowerCase()===wanted);
-      if(exact)selectSong(exact);
+      if(exact){selectSong(exact);currentTime=Math.max(0,Number(autoTrack.positionMs)||0)/1000;renderActiveLine();}
     }
   }catch(error){setStatus(error.message||'Bağlantı hatası. Daha sonra tekrar dene.',true)}
   finally{searchButton.disabled=false;searchButton.innerHTML='Ara <span>→</span>'}
@@ -85,7 +85,10 @@ timeline.addEventListener('input',()=>{currentTime=Number(timeline.value);render
 window.GptLyricsAndroidTrack = function(title,artist,packageName,positionMs,playing){
   if(packageName!=='com.google.android.apps.youtube.music'||!title)return;
   const key=[artist,title].join('|').toLocaleLowerCase();
-  if(key===lastAndroidTrackKey)return;
+  if(key===lastAndroidTrackKey){
+    if(lines.length){currentTime=Math.max(0,Number(positionMs)||0)/1000;renderActiveLine();}
+    return;
+  }
   lastAndroidTrackKey=key;
   const term=[artist,title].filter(Boolean).join(' ');
   queryInput.value=term;

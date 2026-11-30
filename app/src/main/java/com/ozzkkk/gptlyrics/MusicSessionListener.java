@@ -5,6 +5,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.IntentFilter;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.content.Intent;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
@@ -20,6 +23,10 @@ public class MusicSessionListener extends NotificationListenerService {
     private MediaController activeController;
     private MediaController.Callback controllerCallback;
     private boolean requestReceiverRegistered = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable positionTicker = new Runnable() {
+        @Override public void run() { publishCurrentTrack(); }
+    };
     private final BroadcastReceiver requestReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { refreshActiveSessions(); }
     };
@@ -38,7 +45,7 @@ public class MusicSessionListener extends NotificationListenerService {
         refreshActiveSessions();
         try {
             sessionManager.addOnActiveSessionsChangedListener(this::handleSessions,
-                new ComponentName(this, MusicSessionListener.class));
+                new ComponentName(this, MusicSessionListener.class), mainHandler);
         } catch (SecurityException ignored) {
             // The user may have revoked notification access while the service was running.
         }
@@ -97,8 +104,12 @@ public class MusicSessionListener extends NotificationListenerService {
             artist = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
         }
         PlaybackState state = controller.getPlaybackState();
-        long position = state == null ? 0L : Math.max(0L, state.getPosition());
         boolean playing = state != null && state.getState() == PlaybackState.STATE_PLAYING;
+        long position = state == null ? 0L : Math.max(0L, state.getPosition());
+        if (playing && state.getLastPositionUpdateTime() > 0L) {
+            long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime());
+            position += (long) (elapsed * state.getPlaybackSpeed());
+        }
 
         Intent intent = new Intent("com.ozzkkk.gptlyrics.TRACK_CHANGED");
         intent.setPackage(getPackageName());
@@ -108,6 +119,8 @@ public class MusicSessionListener extends NotificationListenerService {
         intent.putExtra("position", position);
         intent.putExtra("playing", playing);
         sendBroadcast(intent);
+        mainHandler.removeCallbacks(positionTicker);
+        if (playing) mainHandler.postDelayed(positionTicker, 500L);
     }
 
     private void releaseController() {
@@ -120,6 +133,7 @@ public class MusicSessionListener extends NotificationListenerService {
 
     @Override public void onDestroy() {
         releaseController();
+        mainHandler.removeCallbacks(positionTicker);
         if (requestReceiverRegistered) unregisterReceiver(requestReceiver);
         super.onDestroy();
     }
